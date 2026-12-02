@@ -10,5 +10,5 @@ Submissions for Advent of Code
 
 2025: Python - 6/12 using VSCode
 
-2026: C# - 1/12 using VSCode
+2026: C# - 2/12 using VSCode
 
