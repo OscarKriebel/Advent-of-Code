@@ -1,0 +1,5 @@
+SHOVEL is at 0,0
+SHOVEL is between X and F
+C is +1,+1 from X
+D is between C and E
+E is +1,+1 from F
