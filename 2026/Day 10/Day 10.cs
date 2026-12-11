@@ -10,6 +10,7 @@ namespace AOC {
 
         public Maze(List<string> grid) {
             this.grid = grid;
+            //Find start and end coordinates from grid
             for(int y = 0; y < grid.Count; y++) {
                 for(int x = 0; x < grid[y].Length; x++) {
                     if(grid[y][x] == '@') {
@@ -19,10 +20,8 @@ namespace AOC {
                     }
                 }
             }
+            //Compute route to go from end to all other positions
             this.mapping = this.Dijkstra();
-            // foreach((int x, int y) coord in this.mapping.Keys) {
-            //     Console.WriteLine("{0},{1}: {2}", coord.x, coord.y, this.mapping[coord]);
-            // }
         }
 
         public Dictionary<(int x, int y), string> Dijkstra() {
@@ -55,21 +54,11 @@ namespace AOC {
 
         }
 
-        public List<(int x, int y)> findNeighbors((int x, int y) coords) {
-            List<(int x, int y)> output = [];
-            foreach((int x, int y) dir in new List<(int x, int y)>(){(-1, 0), (1, 0), (0, -1), (0, 1)}) {
-                if(coords.x + dir.x >= 0 && coords.x + dir.x < grid[0].Length && coords.y + dir.y >= 0 && coords.y + dir.y < grid.Count && grid[coords.y + dir.y][coords.x + dir.x] != '#') {
-                    output.Add((coords.x + dir.x, coords.y + dir.y));
-                }
-            }
-            return output;
-        }
-
         public (int x, int y) getSpot(string movements) {
             //Takes the string and finds out where it is on the grid following the path
             (int x, int y) current = this.start;
             foreach(char direction in movements) {
-                (int x, int y) next = current;
+                (int x, int y) next = (0, 0);
                 switch(direction) {
                     case 'L': next = (current.x - 1, current.y); break;
                     case 'R': next = (current.x + 1, current.y); break;
@@ -83,35 +72,20 @@ namespace AOC {
             return current;
         }
 
-        public void printGrid() {
-            Console.WriteLine(grid.Aggregate("", (a, b) => a + "\n" + b) + "\n-----\n");
-        }
-
-        public void printGrid(string movement) {
-            (int x, int y) newest = this.getSpot(movement);
-            for(int y = 0; y < this.grid.Count; y++) {
-                string line = "";
-                for(int x = 0; x < this.grid[y].Length; x++) {
-                    if(newest == (x, y)) {
-                        line += "@";
-                    } else if(this.start == (x, y)) {
-                        line += ".";
-                    } else {
-                        line += this.grid[y][x].ToString();
-                    }
-                }
-                Console.WriteLine(line);
-            }
-            Console.WriteLine("\n-----\n");
-        }
     }
 
+    //Equality comparer for list of coordinate tuples for A* map
     class CoordsEqualityComparer : IEqualityComparer<List<(int x, int y)>> {
         public bool Equals(List<(int x, int y)>? first, List<(int x, int y)>? second) {
-            if(first == null || second == null) {
+            if(first == null || second == null || (first.Count != second.Count)) {
                 return false;
             } else {
-                return first.All(second.Contains);
+                for(int i = 0; i < first.Count; i++) {
+                    if(first[i] != second[i]) {
+                        return false;
+                    }
+                }
+                return true;
             }
         }
 
@@ -123,66 +97,53 @@ namespace AOC {
     class Program {
 
         public static void Main(string[] args) {
-            List<List<string>> regions = File.ReadAllLines(".\\2026\\Day 10\\test.txt").Aggregate(new List<List<string>>(new List<List<string>>(){new List<string>()}), (a,b) => parseRegions(a, b)).ToList();
+            //Split input into the different groups of mazes
+            List<List<string>> regions = File.ReadAllLines(".\\2026\\Day 10\\input.txt").Aggregate(new List<List<string>>(new List<List<string>>(){new List<string>()}), (a,b) => parseRegions(a, b)).ToList();
             List<List<Maze>> groupings = [];
             long first = 1;
             //Split the input into different regions for the series of mazes
             foreach(List<string> r in regions) {
+                //Add the first column wall
                 List<string> maze = Enumerable.Range(1, r.Count).Select(x => "#").ToList();
                 List<Maze> group = [];
+                //For each x, check until another wall is found
                 for(int x = 1; x < r[0].Length; x++) {
                     bool full = true;
                     for(int y = 0; y < r.Count; y++) {
                         maze[y] += r[y][x].ToString();
+                        //If found a gap, then it can't be the wall
                         if(r[y][x] != '#') {
                             full = false;
                         }
                     }
+                    //If last column was a wall, create the Maze object and start with the next wall
                     if(full) {
+                        //Dijkstra is computed on construction
                         group.Add(new Maze(maze));
                         maze = Enumerable.Range(1, r.Count).Select(x => "#").ToList();
                     }
                 }
+                //Add group of mazes together
                 groupings.Add(group);
                 long firstTotal = 0;
                 foreach(Maze m in group) {
+                    //Distance of path from start to end
                     firstTotal += m.mapping[m.start].Length;
                 }
                 first *= firstTotal;
             }
-            foreach((int x, int y) key in groupings[0][2].mapping.Keys) {
-                Console.WriteLine("{0},{1} has a path of {2} from end", key.x, key.y, groupings[0][2].mapping[key]);
-            }
-            for(int i = 0; i < groupings[0].Count; i++) {
-                (int x, int y) positiona = groupings[0][i].getSpot("RRRRDLLLLDDDR");
-                int heura = getHeuristic(groupings[0], "RRRRDLLLLDDDR");
-                (int x, int y) positionb = groupings[0][i].getSpot("RRRRDLLLLDDDD");
-                int heurb = getHeuristic(groupings[0], "RRRRDLLLLDDDD");
-                Console.WriteLine("A {0},{1} with cost {2}, B {3},{4} with cost {5}", positiona.x, positiona.y, heura, positionb.x, positionb.y, heurb);
-            }
-            //Part 2
+            //Part 2 - A* implementation using position of robot in all mazes at the same time
             long second = 1;
             foreach(List<Maze> group in groupings) {
                 Dictionary<List<(int x, int y)>, string> distances = new Dictionary<List<(int x, int y)>, string>(new CoordsEqualityComparer());
                 distances.Add(group.Select(x => x.start).ToList(), "");
-                PriorityQueue<string, int> movements = new PriorityQueue<string, int>();
-                HashSet<string> answers = [];
-                movements.Enqueue("", getHeuristic(group, ""));
                 List<(int x, int y)> ends = group.Select(x => x.end).ToList();
-                //Check movement in all directions and where all of the robots end up
-                //If it is a new combination of positions, add it to the map and the movements to the queue
-                //If it isn't a new combination of positions, check the heuristic value and compare to current value, replace movement if lower
-                //Repeat checks until all robots have ended up at their end positions
-                //Until answer is found
-                bool found = false;
-                // int count = 0;
-                while(movements.Count > 0 && !found) {
-                    // count++;
+                PriorityQueue<string, int> movements = new PriorityQueue<string, int>();
+                movements.Enqueue("", getHeuristic(group, ""));
+                //
+                while(!distances.ContainsKey(ends)) {
                     //Get best movement
                     string move = movements.Dequeue();
-                    if(group.Select(x => x.getSpot(move)).ToList().All(ends.Contains)) {
-                        found = true;
-                    }
                     //If movement leads to all ending points, then break the loop
                     //Otherwise check with all movements what the next one would look like
                     foreach(string dir in new List<string>(){"U", "D", "L", "R"}) {
@@ -190,8 +151,6 @@ namespace AOC {
                         List<(int x, int y)> locations = group.Select(x => x.getSpot(move + dir)).ToList();
                         //If combination of locations hasn't been seen before
                         if(!distances.ContainsKey(locations)) {
-                            // group.ForEach(x => x.printGrid(move + dir));
-                            // Console.WriteLine("Haven't seen {0} with h_score {1}", move + dir, getHeuristic(group, move + dir));
                             //Add that to the map and add the new movement to the queue
                             distances.Add(locations, move + dir);
                             movements.Enqueue(move + dir, getHeuristic(group, move + dir) + (move + dir).Length);
@@ -207,7 +166,6 @@ namespace AOC {
                     }
                     
                 }
-                Console.WriteLine("{0}: {1}", distances[ends], distances[ends].Length);
                 second *= distances[ends].Length;
             }
             
@@ -216,7 +174,6 @@ namespace AOC {
         }
 
         public static int getHeuristic(List<Maze> mazes, string movement) {
-            // mazes.ForEach(x => Console.WriteLine("{0} goes to {1} with cost of {2}", movement, x.getSpot(movement), x.mapping[x.getSpot(movement)]));
             return mazes.Max(x => x.mapping[x.getSpot(movement)].Length);
         }
 
