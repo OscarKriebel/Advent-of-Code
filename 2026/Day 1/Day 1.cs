@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace AOC {
 
     class Program {
@@ -24,7 +22,6 @@ namespace AOC {
         public static void Main(string[] args) {
             String[] input = File.ReadAllLines(".\\2026\\Day 1\\input.txt");
             Dictionary<Int32, Item> values = new Dictionary<int, Item>();
-
 
             foreach (String line in input) {
                 //Console.WriteLine(line);
